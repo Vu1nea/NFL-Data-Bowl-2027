@@ -1,0 +1,10 @@
+stat_id,stat,category
+1,dropback_duration,passing
+2,extended_sack_allowed,passing
+3,pass_rushers_encountered,passing
+4,peak_pressure_probability_allowed,passing
+5,pressure_allowed,passing
+6,sack_allowed,passing
+7,time_to_pressure_allowed,passing
+8,pre_penalty_yards_gained,rushing
+9,expected_points_added,rushing
