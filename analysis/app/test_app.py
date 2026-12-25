@@ -21,6 +21,8 @@ DRILLS = {'passing': ['PASS_RUSH_DROP', 'SCREEN_DRILL', 'FIVE_YARD_WAVE_DRILL_SL
           'rushing': ['OL_PULL_DRILL_FOLD_BLOCK_RIGHT', 'OL_PULL_DRILL_DEEP_SHORT_PULL_LEFT',
                       'OL_PULL_DRILL_LONG_PULL_RIGHT']}
 
+OFFICIAL = {'FORTY_YARD_DASH': 'forty', 'THREE_CONE_DRILL': 'three_cone', 'SHORT_SHUTTLE': 'short_shuttle'}
+
 
 def run_page(call):
     script = ('import streamlit as st\nfrom analysis.app import app\nst.cache_resource.clear()\n'
@@ -67,6 +69,19 @@ class Slots(Data):
         self.assertEqual(graphs['P1'], ('PASS_RUSH_DROP', 'pressure_allowed'))
         self.assertEqual(graphs['P28'], ('PASS_PRO_MIRROR_DRILL', 'dropback_duration'))
         self.assertEqual(graphs['R3'], ('OL_PULL_DRILL_LONG_PULL_RIGHT', 'pre_penalty_yards_gained'))
+
+    def test_time_graphs(self):
+        stats = {category: set(self.play_stats.loc[self.play_stats['category'] == category, 'stat'])
+                 for category in charts.CATEGORIES}
+        pulls = charts.movement_slots(self.drills, self.play_stats)
+        self.assertEqual([slot.graph for slot in pulls], ['T1', 'T2', 'T3', 'T4'])
+        self.assertEqual({(slot.drill, slot.stat) for slot in pulls},
+                         {(drill, stat) for drill in DRILLS['rushing'][1:] for stat in stats['rushing']})
+        official = charts.official_slots(self.drills, self.play_stats)
+        self.assertEqual([slot.graph for slot in official], [f'O{i}' for i in range(1, 28)])
+        self.assertEqual({(slot.drill, slot.time, slot.category, slot.stat) for slot in official},
+                         {(drill, time, category, stat) for drill, time in OFFICIAL.items()
+                          for category in stats for stat in stats[category]})
 
     def test_no_running_stat_uses_yards_gained(self):
         self.assertNotIn('yards_gained', self.play_stats['stat'].tolist())
@@ -115,6 +130,13 @@ class Filters(Data):
                 drill = steps.player_drill(self.marked, slot.drill_id, 'top_speed', exclude)
                 steps.pair(drill, stat)
                 trails += [drill, stat]
+        for slot in charts.movement_slots(self.drills, self.play_stats):
+            trails.append(steps.player_drill(self.marked, slot.drill_id, slot.time, True))
+        for slot in charts.official_slots(self.drills, self.play_stats)[:3]:
+            stat = steps.player_stat(self.passing, slot.stat, slot.category, 100)
+            drill = steps.player_official_time(steps.load('oline_combine_results.parquet'), slot.time)
+            steps.pair(drill, stat)
+            trails += [drill, stat]
         for column in charts.TIMES:
             trails.append(steps.timed_players(steps.load('oline_combine_results.parquet'),
                                               steps.load('oline_career.parquet'), column, [2023]))
@@ -189,6 +211,41 @@ class Numbers(Data):
         self.assertIn(self.check('R1', 'top_speed', 100, False, runs), range(53, 65))
         self.check('R6', 'avg_accel', 100, True, runs)
 
+    def test_time_pairings(self):
+        info = steps.load('oline_combine_results.parquet')
+        slots = (charts.movement_slots(self.drills, self.play_stats)
+                 + charts.official_slots(self.drills, self.play_stats))
+        for graph in ('T1', 'T4', 'O1', 'O27'):
+            slot = next(slot for slot in slots if slot.graph == graph)
+            plays = (self.passing if slot.category == 'passing' else self.rushing).df
+            if graph[0] == 'T':
+                reps = self.reps[self.reps['drill_id'] == slot.drill_id]
+                times = dict(zip(reps['nfl_id'], reps['movement_time']))  # one rep per player
+                self.assertEqual(len(times), len(reps))
+            else:
+                times = dict(zip(info['nfl_id'], info[slot.time]))
+            values = {}
+            for player, value in zip(plays['nfl_id'], plays[slot.stat]):
+                if not pd.isna(value):
+                    values.setdefault(player, []).append(float(value))
+            players = sorted(p for p in values if len(values[p]) >= 100 and not pd.isna(times.get(p, np.nan)))
+            # The sidebar measure must not change a time graph.
+            trail = self.passing if slot.category == 'passing' else self.rushing
+            result = charts.pairing(self.marked, trail, slot, 'distance', 100, False, info)
+            points = result.points.sort_values('nfl_id')
+            self.assertEqual(points['nfl_id'].tolist(), players)
+            x, y = [times[p] for p in players], [np.mean(values[p]) for p in players]
+            np.testing.assert_allclose(points['x'], x)
+            np.testing.assert_allclose(points['y'], y)
+            self.assertAlmostEqual(result.fit.r, np.corrcoef(x, y)[0, 1])
+
+    def test_movement_times_match_the_plan(self):
+        for drill_id, count, median in ((6, 98, 2.53), (7, 93, 2.40)):
+            times = self.reps.loc[self.reps['drill_id'] == drill_id, 'movement_time']
+            self.assertEqual((times.notna().sum(), len(times)), (count, count))
+            self.assertAlmostEqual(times.median(), median, places=2)
+        self.assertTrue(self.reps.loc[~self.reps['drill_id'].isin([6, 7]), 'movement_time'].isna().all())
+
     def test_snaps_graphs(self):
         results, career = steps.load('oline_combine_results.parquet'), steps.load('oline_career.parquet')
         snaps = dict(zip(career['nfl_id'], career['career_offensive_snaps']))
@@ -246,10 +303,18 @@ class DrillPages(unittest.TestCase):
                     self.assertFalse(page.exception)
                     self.assertFalse(page.error)
                     ids = graph_ids(page)
-                    self.assertEqual(len(ids), 7 if category == 'passing' else 2)
-                    self.assertEqual({graph[0] for graph in ids}, {'P' if category == 'passing' else 'R'})
+                    timed = drill in charts.MOVEMENT_DRILLS
+                    self.assertEqual([graph[0] for graph in ids],
+                                     ['P'] * 7 if category == 'passing' else ['R', 'T'] * 2 if timed else ['R'] * 2)
                     graphs += ids
-        self.assertEqual(sorted(graphs), sorted([f'P{i}' for i in range(1, 29)] + [f'R{i}' for i in range(1, 7)]))
+            for drill in OFFICIAL:
+                page = run_page(f'official_page({drill!r})')
+                self.assertFalse(page.exception)
+                self.assertFalse(page.error)
+                self.assertEqual(len(graph_ids(page)), 9)
+                graphs += graph_ids(page)
+        self.assertEqual(sorted(graphs), sorted([f'P{i}' for i in range(1, 29)] + [f'R{i}' for i in range(1, 7)]
+                                                + [f'T{i}' for i in range(1, 5)] + [f'O{i}' for i in range(1, 28)]))
         self.assertEqual({path.parent for path in opened}, {steps.TRANSFORMED})
         self.assertNotIn('oline_tracking.parquet', {path.name for path in opened})
 
@@ -266,12 +331,13 @@ st.session_state['urls'] = {title: [page.url_path for page in group] for title, 
         urls = page.session_state['urls']
         self.assertEqual(urls['Passing drills'], [drill.lower() for drill in DRILLS['passing']])
         self.assertEqual(urls['Running drills'], [drill.lower() for drill in DRILLS['rushing']])
+        self.assertEqual(urls['Official times'], [drill.lower() for drill in OFFICIAL])
 
     def test_overview_lists_every_drill(self):
         page = run_page('overview()')
         self.assertFalse(page.exception)
         self.assertFalse(page.error)
-        self.assertEqual([len(table.value) for table in page.dataframe], [7] * 4 + [2] * 3)
+        self.assertEqual([len(table.value) for table in page.dataframe], [7] * 4 + [2, 4, 4] + [9] * 3)
 
 
 class Settings(unittest.TestCase):
@@ -320,7 +386,7 @@ class Problems(unittest.TestCase):
     def test_unlabeled_stat(self):
         page, errors = self.broken('oline_play_stats.csv', lambda df: df.assign(
             category=df['category'].where(df['stat'] != 'sack_allowed')), lambda: run_page('overview()'))
-        self.assertEqual([len(table.value) for table in page.dataframe], [6] * 4 + [2] * 3)
+        self.assertEqual([len(table.value) for table in page.dataframe], [6] * 4 + [2, 4, 4] + [8] * 3)
         self.assertEqual(len(errors), 1)
         self.assertIn('sack_allowed', errors[0])
 

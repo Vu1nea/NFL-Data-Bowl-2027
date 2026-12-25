@@ -184,6 +184,9 @@ def player_drill(reps, drill_id, measure, exclude_unusual):
     require(reps, 'oline_combine_drills.parquet', measure)
     trail = Trail(reps, 'oline_combine_drills')
     trail.keep(reps['drill_id'] == drill_id, 'Keep this drill', 'Every drill has its own graphs.')
+    if measure == 'movement_time':
+        trail.keep(trail.df[measure].notna(), 'Remove reps with no movement_time',
+                   'The tracking has no clear start or never crosses the finish line.')
     unusual = trail.df['unusual'] != ''
     why = ('A measure is more than 3 times the middle-50% spread outside the middle 50% for this drill. '
            'Tracking probably started late, stopped early or kept running, but that is not confirmed.')
@@ -195,6 +198,16 @@ def player_drill(reps, drill_id, measure, exclude_unusual):
     averages = grouped.agg(x=(measure, 'mean'), attempts=('attempt', 'size'), unusual_reps=('is_unusual', 'sum'))
     return trail.replace(averages.reset_index(), f"Average {measure} over each player's attempts",
                          'Players with more attempts should not count extra.')
+
+
+def player_official_time(results, column):
+    """One row per player: their official combine time, in the same shape as player_drill."""
+    require(results, 'oline_combine_results.parquet', 'nfl_id', column)
+    trail = Trail(results[['nfl_id', column]], 'oline_combine_results')
+    trail.keep(trail.df[column].notna(), f'Remove players with no official {column}', 'They did not run it at the combine.')
+    times = trail.df.rename(columns={column: 'x'}).assign(attempts=1, unusual_reps=0)
+    return trail.replace(times, f'Use the official {column} as the drill result', 'There is one official time per player.',
+                         flagged=False)
 
 
 def pair(drill_trail, stat_trail):

@@ -16,4 +16,5 @@ oline_combine_drills,"Keep players whose NFL position is T, G or C",The analysis
 oline_combine_drills,Keep the 10 offensive line drills,Other drills are not in oline_drills.csv.,79100,79100,121,121,0,False
 oline_combine_drills,Calculate distance from x and y instead of the raw dis column,"dis totals 14,077 yards over these frames, but the positions imply 27,839.",79100,79100,121,121,79100,True
 oline_combine_drills,Summarize the frames of each rep into one row,"Average and top speed and acceleration, total distance, and length of the tracking.",79100,1214,121,121,79100,True
+oline_combine_drills,Calculate movement_time for the deep short pull and long pull,"Starts at the last frame below 2 yards/s before the player reaches 3.5, and ends at x = 50 or 47. The other drills have no fair start or finish, so they are blank.",1214,1214,121,121,191,True
 oline_combine_drills,Add attempt number and drill_id,drill_id comes from oline_drills.csv.,1214,1214,121,121,0,False

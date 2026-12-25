@@ -182,7 +182,7 @@ Streamlit, Plotly and PyArrow are already installed in `.venv`. Tests can use Py
 
 ## Revision 1: Add drill times alongside top speed
 
-Status: proposed 2026-12-25. Not built. Drill paths checked 2026-12-25, without looking at NFL results.
+Status: built 2026-12-25. Drill paths checked 2026-12-25, without looking at NFL results.
 
 **Decision:** keep every existing top speed graph and add graphs for the drills with a trustworthy time. Nothing is replaced. The raw `duration` option stays, but it is not used as a drill time.
 
@@ -213,11 +213,11 @@ Status: proposed 2026-12-25. Not built. Drill paths checked 2026-12-25, without 
 
 | Added x | Paired with | Graphs |
 |---|---|---|
-| 2 pull times | 2 rushing stats | 4 |
-| 3 official times | 7 passing and 2 rushing stats | 27 |
+| 2 pull times | 2 rushing stats | T1–T4 |
+| 3 official times | 7 passing and 2 rushing stats | O1–O27 |
 
 - With the current 34 graphs, the drill and stat total becomes 65. G1–G3 on General Stats stay as they are.
-- Pull times go on their drill's page, next to the top speed graphs. Official times need their own page.
+- Pull times go on their drill's page, next to the top speed graphs. Each official time has its own page.
 - The official times are general athleticism, so they are paired with both passing and rushing stats. This is an exception to the same-category rule, and they serve as the baseline: a pull time is only interesting if it adds something beyond them.
 - **Lower is better for times**, the opposite of top speed. Say so on the axis, so a flipped slope isn't misread.
 - Log and flag the movement time steps like any other transformation.

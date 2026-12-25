@@ -17,7 +17,7 @@ Don't edit these files by hand; the next rebuild overwrites them. The raw files 
 | `oline_combine_results.parquet` | one player | 121 | `combine_results.csv` |
 | `oline_combine_drills.parquet` | one player's attempt at one drill | 1,214 | `combine_tracking.csv` |
 | `oline_play_stats.csv` | one stat in `oline_plays`, labeled `passing` or `rushing` | 9 | `PASS_STATS` and `RUSH_STATS` in `transform.py` (change labels there) |
-| `transform_log.csv` | one step of the build | 18 | written by `transform.py` as it runs |
+| `transform_log.csv` | one step of the build | 19 | written by `transform.py` as it runs |
 | `oline_drills.csv` | one combine drill (lookup table, not made by the script) | 10 | |
 
 `oline_tracking.parquet` is about 123 MB, too big for GitHub, so it is gitignored. Rebuild it after cloning.
@@ -130,6 +130,7 @@ Calculated from the combine tracking, by the same code as `analysis/drills/o_lin
 | `avg_accel`, `top_accel` | Yards/second² |
 | `distance` | Yards moved, from `x`/`y` (the raw combine `dis` is far too low) |
 | `duration` | Seconds of tracking for the rep |
+| `movement_time` | Seconds from the start of the player's burst to a finish line. Only for the deep short pull and long pull, blank for the other drills. Lower is faster. Rules are in Revision 1 of `plans/o_line_transformed_visuals.md` |
 
 ```python
 drills = pd.read_parquet('analysis/transformed/oline_combine_drills.parquet')

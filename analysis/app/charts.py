@@ -28,6 +28,9 @@ DRILL_NAMES = {
     'OL_PULL_DRILL_FOLD_BLOCK_RIGHT': 'Fold block right',
     'OL_PULL_DRILL_DEEP_SHORT_PULL_LEFT': 'Deep short pull left',
     'OL_PULL_DRILL_LONG_PULL_RIGHT': 'Long pull right',
+    'FORTY_YARD_DASH': '40-yard dash',
+    'THREE_CONE_DRILL': '3-cone',
+    'SHORT_SHUTTLE': 'Short shuttle',
 }
 MEASURE_NAMES = {
     'top_speed': 'Top speed (yards/s)',
@@ -37,6 +40,17 @@ MEASURE_NAMES = {
     'distance': 'Distance (yards)',
     'duration': 'Duration of tracking (s)',
 }
+# Times that are always drawn as well, whatever measure is picked. See Revision 1 in the plan.
+MOVEMENT_DRILLS = ['OL_PULL_DRILL_DEEP_SHORT_PULL_LEFT', 'OL_PULL_DRILL_LONG_PULL_RIGHT']
+OFFICIAL_TIMES = {'FORTY_YARD_DASH': 'forty', 'THREE_CONE_DRILL': 'three_cone', 'SHORT_SHUTTLE': 'short_shuttle'}
+TIME_NAMES = {
+    'movement_time': 'Movement time (s, lower is faster)',
+    'forty': 'Official 40 time (s, lower is faster)',
+    'three_cone': 'Official 3-cone time (s, lower is faster)',
+    'short_shuttle': 'Official shuttle time (s, lower is faster)',
+}
+MOVEMENT_WARNING = ('One rep per player, so this time can\'t be checked for repeatability. '
+                    'It also partly reflects how wide a path the player ran.')
 # Name, y axis, and warning. The order here is the order of the graphs. Which stats are drawn
 # comes from oline_play_stats.csv; a stat not listed here is drawn last under its column name.
 STATS = {
@@ -61,17 +75,19 @@ GROUPS = 5
 
 @dataclass(frozen=True)
 class Slot:
-    """One place on the page: a drill paired with a stat of the same category."""
+    """One place on the page: a drill paired with a stat. category is the stat's."""
     graph: str
     category: str
     drill_id: int
     drill: str
     stat: str
+    time: str = ''  # the time on x, or blank to use the measure picked in the sidebar
 
     @property
     def warning(self):
         warning = STATS.get(self.stat, ('', '', ''))[2]
-        return ' '.join(filter(None, [warning, RUSHING_WARNING if self.category == 'rushing' else '']))
+        return ' '.join(filter(None, [warning, RUSHING_WARNING if self.category == 'rushing' else '',
+                                      MOVEMENT_WARNING if self.time == 'movement_time' else '']))
 
 
 def stat_name(stat):
@@ -82,16 +98,40 @@ def drill_name(drill):
     return DRILL_NAMES.get(drill, drill)
 
 
+def measure_name(measure):
+    return TIME_NAMES.get(measure) or MEASURE_NAMES[measure]
+
+
+def ordered_stats(play_stats, category):
+    order = list(STATS)
+    return sorted(play_stats.loc[play_stats['category'] == category, 'stat'],
+                  key=lambda stat: order.index(stat) if stat in order else len(order))
+
+
 def slots(drills, play_stats, category):
     """Every drill paired with every stat in the category, numbered as in the plan."""
     drill_category, letter = CATEGORIES[category]
     chosen = drills[drills['category'] == drill_category].sort_values('drill_id')
-    order = list(STATS)
-    stats = sorted(play_stats.loc[play_stats['category'] == category, 'stat'],
-                   key=lambda stat: order.index(stat) if stat in order else len(order))
-    pairs = [(stat, drill) for stat in stats for drill in chosen.itertuples()]
+    pairs = [(stat, drill) for stat in ordered_stats(play_stats, category) for drill in chosen.itertuples()]
     return [Slot(f'{letter}{i}', category, drill.drill_id, drill.drill_name, stat)
             for i, (stat, drill) in enumerate(pairs, 1)]
+
+
+def movement_slots(drills, play_stats):
+    """The pull drills with a movement time, paired with every rushing stat."""
+    chosen = drills[drills['drill_name'].isin(MOVEMENT_DRILLS)].sort_values('drill_id')
+    pairs = [(stat, drill) for stat in ordered_stats(play_stats, 'rushing') for drill in chosen.itertuples()]
+    return [Slot(f'T{i}', 'rushing', drill.drill_id, drill.drill_name, stat, 'movement_time')
+            for i, (stat, drill) in enumerate(pairs, 1)]
+
+
+def official_slots(drills, play_stats):
+    """The official times paired with every stat of both categories, as a baseline for the drills."""
+    chosen = drills[drills['drill_name'].isin(OFFICIAL_TIMES)].sort_values('drill_id')
+    pairs = [(category, stat, drill) for category in CATEGORIES for stat in ordered_stats(play_stats, category)
+             for drill in chosen.itertuples()]
+    return [Slot(f'O{i}', category, drill.drill_id, drill.drill_name, stat, OFFICIAL_TIMES[drill.drill_name])
+            for i, (category, stat, drill) in enumerate(pairs, 1)]
 
 
 def unlabeled(play_stats):
@@ -137,13 +177,22 @@ class Pairing:
     points: pd.DataFrame
     trails: list
     fit: Fit
-    other_fit: object  # Fit with the unusual-rep switch the other way, or a message
+    other_fit: object  # Fit with the unusual-rep switch the other way, a message, or None for official times
     has_unusual: bool
 
 
 def pairing(reps, plays, slot, measure, minimum, exclude_unusual, info):
-    """plays is the Trail of plays for the category, reps come from steps.mark_unusual."""
+    """plays is the Trail of plays for the category, reps come from steps.mark_unusual.
+
+    info is oline_combine_results. measure is only used if the slot has no time of its own.
+    """
     stat = steps.player_stat(plays, slot.stat, slot.category, minimum)
+    about = info[['nfl_id', 'combine_position', 'draft_year']]
+    if slot.time in OFFICIAL_TIMES.values():
+        drill = steps.player_official_time(info, slot.time)
+        points = steps.pair(drill, stat).merge(about, on='nfl_id', how='left')
+        return Pairing(points, [drill, stat], fit(points['x'], points['y']), None, False)
+    measure = slot.time or measure
 
     def combine(exclude):
         drill, stat_part = steps.player_drill(reps, slot.drill_id, measure, exclude), stat.copy()
@@ -157,7 +206,7 @@ def pairing(reps, plays, slot, measure, minimum, exclude_unusual, info):
     except GraphError as error:
         other_fit = str(error)
     kept = points if not exclude_unusual else other_points
-    points = points.merge(info, on='nfl_id', how='left')
+    points = points.merge(about, on='nfl_id', how='left')
     return Pairing(points, trails, fit(points['x'], points['y']), other_fit, bool(kept['unusual_reps'].sum()))
 
 
@@ -179,6 +228,8 @@ def style(figure, colors, title, subtitle, x_title, y_title, height):
 def pairing_figure(slot, result, measure, colors):
     points, line = result.points, result.fit
     name, unit, _ = STATS.get(slot.stat, (slot.stat, 'average per play', ''))
+    measure = slot.time or measure
+    attempts = '' if slot.time in OFFICIAL_TIMES.values() else ' (%{customdata[3]} attempts)'
     figure = go.Figure()
     for unusual, label, color, symbol in [(False, 'Player', colors['dot'], 'circle'),
                                           (True, 'Player with an unusual rep', colors['unusual'], 'diamond')]:
@@ -189,7 +240,7 @@ def pairing_figure(slot, result, measure, colors):
                 marker=dict(color=color, symbol=symbol, size=9, line=dict(color=colors['surface'], width=1.5)),
                 customdata=part[['nfl_id', 'combine_position', 'draft_year', 'attempts', 'plays']],
                 hovertemplate='Player %{customdata[0]}, %{customdata[1]}, %{customdata[2]} draft<br>'
-                              f'{MEASURE_NAMES[measure]}: %{{x:.2f}} (%{{customdata[3]}} attempts)<br>'
+                              f'{measure_name(measure)}: %{{x:.2f}}{attempts}<br>'
                               f'{name}: %{{y:.3f}} (%{{customdata[4]:,}} plays)<extra></extra>')
     groups = group_averages(points)
     figure.add_scatter(
@@ -202,7 +253,7 @@ def pairing_figure(slot, result, measure, colors):
                        line=dict(color=colors['ink'], width=2, dash='dash'), hoverinfo='skip')
     return style(figure, colors, f'{slot.graph}. {name}',
                  f'{line}<br>slope {line.slope:.3g} · {line.n} players',
-                 MEASURE_NAMES[measure], f'{name}<br>({unit})', 460)
+                 measure_name(measure), f'{name}<br>({unit})', 460)
 
 
 def time_bins(points, column):
