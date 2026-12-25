@@ -1,6 +1,6 @@
 """Average combine tracking stats per drill for offensive linemen (T, G, C).
 
-    from analysis.o_line_drills import drill_avgs
+    from analysis.drills.o_line_drills import drill_avgs
 """
 from pathlib import Path
 
@@ -10,7 +10,7 @@ import pandas as pd
 from analysis.drills.drills import OL_DRILL_CATEGORIES, OL_DRILLS
 from analysis.players import Players
 
-combine_tracking = pd.read_csv(Path(__file__).parent / 'data' / 'combine_tracking.csv')
+combine_tracking = pd.read_csv(Path(__file__).parent.parent / 'data' / 'combine_tracking.csv')
 
 # Same drill, spelled two ways in the raw data.
 combine_tracking['drill_name'] = combine_tracking['drill_name'].replace(

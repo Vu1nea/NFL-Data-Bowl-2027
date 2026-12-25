@@ -1,6 +1,6 @@
 """Animate one typical offensive line rep of each drill from its x/y tracking.
 
-Run from the project root:  .venv/bin/python -m analysis.drill_visuals
+Run from the project root:  .venv/bin/python -m analysis.drills.drill_visuals
 Writes transformations/ol_drill_motion.html.
 """
 import sys
@@ -11,13 +11,13 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 # Running this file directly puts analysis/ on the path, not the project root.
-sys.path.append(str(Path(__file__).resolve().parent.parent))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from analysis.drills.drills import OL_DRILLS
 from analysis.drills.o_line_drills import o_line_tracking, reps
 from analysis.players import Players
 
-OUTPUT = Path(__file__).parent.parent / 'transformations' / 'ol_drill_motion.html'
+OUTPUT = Path(__file__).resolve().parents[2] / 'transformations' / 'ol_drill_motion.html'
 FRAME_MS = 100  # tracking is 10 frames per second
 FIELD_LENGTH, FIELD_WIDTH = 120, 160 / 3  # yards, end zones included
 PLOT_ASPECT = 0.9  # width / height of the field panel

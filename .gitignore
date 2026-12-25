@@ -230,3 +230,5 @@ plans
 scripts
 draft_price.md
 .DS_STORE
+# Too big for GitHub; rebuild with: python -m analysis.transform
+analysis/transformed/oline_tracking.parquet
