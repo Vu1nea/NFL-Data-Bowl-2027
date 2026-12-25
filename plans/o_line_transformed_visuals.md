@@ -83,7 +83,7 @@ More rushing labels add more graphs, three per stat.
 - **Dots:** one per player
 - **Line:** average y across five groups of similar drill results
 - **Regression:** straight-line fit on the players, not on the groups
-- **Printed on the graph:** correlation (r), its 95% range, slope and player count
+- **Printed on the graph:** correlation (r), its 95% range and p-value (not adjusted for the number of graphs), slope and player count
 
 #### Layout
 

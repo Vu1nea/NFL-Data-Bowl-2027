@@ -143,7 +143,7 @@ def summary_row(slot, result, other_r):
     if isinstance(result, GraphError):
         return row | {'Note': str(result)}
     line, other = result.fit, result.other_fit
-    return row | {'r': line.r, '95% low': line.low, '95% high': line.high, 'Slope': line.slope, 'Players': line.n,
+    return row | {'r': line.r, 'p': line.p, '95% low': line.low, '95% high': line.high, 'Slope': line.slope, 'Players': line.n,
                   other_r: other.r if isinstance(other, charts.Fit) else None}
 
 
@@ -211,10 +211,12 @@ def drill_results(slots):
 def show_summary(results):
     other_r = f"r {'with' if st.session_state['exclude_unusual'] else 'without'} unusual reps"
     summary = pd.DataFrame([summary_row(*item, other_r) for item in results], columns=[
-        'Graph', 'Stat', 'Drill measure', 'r', '95% low', '95% high', 'Slope', 'Players', other_r, 'Note'])
+        'Graph', 'Stat', 'Drill measure', 'r', 'p', '95% low', '95% high', 'Slope', 'Players', other_r, 'Note'])
     st.dataframe(summary.dropna(axis=1, how='all'), hide_index=True, width='stretch', column_config={
         column: st.column_config.NumberColumn(format='%.2f') for column in ('r', '95% low', '95% high', other_r)
-    } | {'Slope': st.column_config.NumberColumn(format='%.3g')})
+    } | {'p': st.column_config.NumberColumn(format='%.3f', help='How often chance alone would give a correlation at '
+                                             'least this strong. Not adjusted for the number of graphs.'),
+         'Slope': st.column_config.NumberColumn(format='%.3g')})
 
 
 def show_warnings(category):

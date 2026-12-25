@@ -146,13 +146,26 @@ class Fit:
     slope: float
     intercept: float
     n: int
+    p: float
 
     def __str__(self):
-        return f'r = {self.r:.2f} (95% range {self.low:.2f} to {self.high:.2f})'
+        p = 'p < 0.001' if self.p < 0.001 else f'p = {self.p:.3f}'
+        return f'r = {self.r:.2f} (95% range {self.low:.2f} to {self.high:.2f}), {p}'
+
+
+def p_value(r, n):
+    """Two-sided p-value of a correlation, the same as the t-test on the regression slope.
+
+    With no real link, the angle arcsin(r) has a density proportional to cos(angle) ** (n - 3).
+    """
+    def area(start):
+        angles = np.linspace(start, np.pi / 2, 20_001)
+        return np.trapezoid(np.cos(angles) ** (n - 3), angles)
+    return float(area(np.arcsin(abs(r))) / area(0))
 
 
 def fit(x, y):
-    """Straight-line fit and correlation, with a 95% range from Fisher's z."""
+    """Straight-line fit and correlation, with a p-value and a 95% range from Fisher's z."""
     n = len(x)
     if n < GROUPS:
         raise GraphError(f'Only {n} players are left, and at least {GROUPS} are needed.')
@@ -161,7 +174,8 @@ def fit(x, y):
     slope, intercept = np.polyfit(x, y, 1)
     r = float(np.clip(np.corrcoef(x, y)[0, 1], -1, 1))
     z, reach = np.arctanh(np.clip(r, -1 + 1e-12, 1 - 1e-12)), 1.96 / np.sqrt(n - 3)
-    return Fit(r, float(np.tanh(z - reach)), float(np.tanh(z + reach)), float(slope), float(intercept), n)
+    return Fit(r, float(np.tanh(z - reach)), float(np.tanh(z + reach)), float(slope), float(intercept), n,
+               p_value(r, n))
 
 
 def group_averages(points):
@@ -270,6 +284,10 @@ def snaps_figure(points, column, colors):
         raise GraphError('No players are left. Select at least one draft class.')
     graph, name, width = TIMES[column]
     bins = time_bins(points, column)
+    try:
+        line = str(fit(points[column], points['career_offensive_snaps']))
+    except GraphError as error:
+        line = f'No correlation: {error}'
     digits = 1
     labels = [f'{start / 100:.{digits}f}–{(start + width) / 100:.{digits}f}' for start in bins['start']]
     centers = (bins['start'] + width / 2) / 100
@@ -284,7 +302,7 @@ def snaps_figure(points, column, colors):
         hovertemplate='Player %{customdata[0]}, %{customdata[1]}, %{customdata[2]} draft<br>'
                       '%{x:.2f} s, %{y:,} snaps<extra></extra>')
     style(figure, colors, f'{graph}. {name} and career offensive snaps',
-          f'{len(points)} players with an official time', f'{name} time (seconds)', 'Career offensive snaps', 480)
+          f'{line}<br>{len(points)} players with an official time', f'{name} time (seconds)', 'Career offensive snaps', 480)
     figure.update_xaxes(tickvals=centers, showgrid=False,
                         ticktext=[f'{label}<br>n = {count}' for label, count in zip(labels, bins['players'])])
     top = points['career_offensive_snaps'].max()

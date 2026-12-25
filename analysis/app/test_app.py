@@ -262,6 +262,13 @@ class Numbers(Data):
                 if inside:
                     self.assertEqual(np.median(inside), median)
 
+    def test_p_value(self):
+        # Published two-sided critical values of r.
+        for n, r, p in ((10, 0.6319, 0.05), (10, 0.7646, 0.01), (30, 0.3610, 0.05), (30, 0.4629, 0.01)):
+            self.assertAlmostEqual(charts.p_value(r, n), p, places=4)
+            self.assertAlmostEqual(charts.p_value(-r, n), p, places=4)
+        self.assertAlmostEqual(charts.p_value(0, 30), 1)
+
     def test_correlation_needs_enough_varied_players(self):
         for x, y in (([1, 2, 3], [1, 2, 3]), ([1] * 6, range(6)), (range(6), [0] * 6)):
             with self.assertRaises(steps.GraphError):
