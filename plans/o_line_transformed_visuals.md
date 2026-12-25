@@ -43,9 +43,9 @@ The labels in `oline_play_stats.csv` come from `PASS_STATS` and `RUSH_STATS` in 
 - Use the official times, not `duration` from the drill tracking.
 - Include a draft class filter. Median snaps are 583 for 2023 picks, 208 for 2024 and 232 for 2025.
 
-### Page 2: O-Line Plays
+### O-line drill pages (originally one page, "Page 2: O-Line Plays")
 
-**Rule: one graph for every drill paired with every stat in the same category.** All of them are shown on the page. None may be left out, combined, or hidden behind a drill or stat picker. Passing drills are never paired with rushing stats, or the reverse.
+**Rule: one graph for every drill paired with every stat in the same category.** Each drill has its own page, and all of its graphs are shown there. None may be left out, combined, or hidden behind a stat picker. Passing drills are never paired with rushing stats, or the reverse.
 
 #### Passing: 4 drills × 7 stats = 28 graphs
 
@@ -87,8 +87,10 @@ More rushing labels add more graphs, three per stat.
 
 #### Layout
 
-- One section per drill, with a graph for each stat.
-- Each section starts with a summary table of r for all of its drill and stat pairs. It is an index to the graphs and does not replace them.
+- One page per drill, grouped in the sidebar under Passing drills and Running drills, with a graph for each stat.
+- An overview page shows the summary tables of all drills, to compare them.
+- Settings are in the sidebar and carry over between pages.
+- Each page starts with a summary table of r for all of its drill and stat pairs. It is an index to the graphs and does not replace them.
 - One control per category picks the drill measure on x for all of its graphs: average speed, top speed (default), average acceleration, top acceleration, distance or duration. Each measure redraws the full set.
 - If a graph can't be drawn, its place stays on the page with the reason.
 
@@ -154,7 +156,7 @@ Each one gets a flagged step in the "How this was made" panel, with its row coun
 | File | Job |
 |---|---|
 | `analysis/transform.py` | Builds the transformed data and its log |
-| `analysis/app/app.py` | The three pages |
+| `analysis/app/app.py` | The pages |
 | `analysis/app/steps.py` | Applies and records each transformation |
 | `analysis/app/charts.py` | Chart preparation and drawing |
 | `analysis/app/test_app.py` | Tests |
@@ -163,7 +165,7 @@ Streamlit, Plotly and PyArrow are already installed in `.venv`. Tests can use Py
 
 ## Step 4: Test
 
-- The page has exactly (passing drills × passing stats) + (running drills × rushing stats) graph slots, with every pair present once. With the lists above, that is 28 + 6 = 34
+- The drill pages together have exactly (passing drills × passing stats) + (running drills × rushing stats) graph slots, with every pair present once. With the lists above, that is 28 + 6 = 34
 - No graph mixes passing and running categories
 - Recompute sample values and r separately and compare
 - Kept rows + removed rows = starting rows, for every filter

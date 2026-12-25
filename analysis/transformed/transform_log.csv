@@ -1,0 +1,19 @@
+table,step,why,rows_before,rows_after,players_before,players_after,rows_affected,flagged
+oline_career,Read player_career_successes.csv,Only the columns in README.md are kept.,510,510,510,510,0,False
+oline_career,"Keep players whose NFL position is T, G or C",The analysis is about offensive linemen.,510,121,510,121,389,True
+oline_plays,Read player_play.csv,Only the columns in README.md are kept.,314197,314197,497,497,0,False
+oline_plays,"Keep players whose NFL position is T, G or C",The analysis is about offensive linemen.,314197,107720,497,120,206477,True
+oline_plays,"Add season, season type and week from games.csv",Matched on game_id. Every play must match or the build stops.,107720,107720,120,120,0,False
+oline_plays,"Store pressure_allowed as true, false or blank",The raw column mixes types. Blanks stay blank.,107720,107720,120,120,0,False
+oline_tracking,"Read game_tracking_2023.csv, game_tracking_2024.csv, game_tracking_2025.csv",Only the columns in README.md are kept.,22654290,22654290,497,497,0,False
+oline_tracking,"Keep players whose NFL position is T, G or C",The analysis is about offensive linemen.,22654290,7607612,497,120,15046678,True
+oline_combine_results,Read combine_results.csv,Only the columns in README.md are kept.,510,510,510,510,0,False
+oline_combine_results,"Keep players whose NFL position is T, G or C",The analysis is about offensive linemen.,510,121,510,121,389,True
+oline_combine_drills,Read combine_tracking.csv,One row is one player or ball at one moment (every 0.1 s).,463189,463189,510,510,0,False
+oline_combine_drills,Rename PASS_PRO-MIRROR_DRILL to PASS_PRO_MIRROR_DRILL,The raw data spells the same drill two ways. Assumes they are the same drill.,463189,463189,510,510,7020,True
+oline_combine_drills,Remove ball tracking,Only player movement is measured.,463189,431094,510,510,32095,True
+oline_combine_drills,"Keep players whose NFL position is T, G or C",The analysis is about offensive linemen.,431094,79100,510,121,351994,True
+oline_combine_drills,Keep the 10 offensive line drills,Other drills are not in oline_drills.csv.,79100,79100,121,121,0,False
+oline_combine_drills,Calculate distance from x and y instead of the raw dis column,"dis totals 14,077 yards over these frames, but the positions imply 27,839.",79100,79100,121,121,79100,True
+oline_combine_drills,Summarize the frames of each rep into one row,"Average and top speed and acceleration, total distance, and length of the tracking.",79100,1214,121,121,79100,True
+oline_combine_drills,Add attempt number and drill_id,drill_id comes from oline_drills.csv.,1214,1214,121,121,0,False

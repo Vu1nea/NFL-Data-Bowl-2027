@@ -3,14 +3,15 @@
     python -m analysis.transform
 
 Reads analysis/data/ (never modified) and writes analysis/transformed/oline_*.parquet
-and oline_play_stats.csv.
+oline_play_stats.csv and transform_log.csv.
 The columns are described in analysis/transformed/README.md.
 """
 from pathlib import Path
 
 import pandas as pd
 
-from analysis.drills.o_line_drills import o_line_tracking, reps
+from analysis.build_log import COLUMNS, record, size
+from analysis.drills.o_line_drills import build_steps, o_line_tracking, reps
 from analysis.players import Players
 
 DATA = Path(__file__).parent / 'data'
@@ -20,6 +21,7 @@ OL_POSITIONS = ('T', 'G', 'C')
 SEASONS = (2023, 2024, 2025)
 KEYS = ['game_id', 'play_id', 'nfl_id']
 REP_KEYS = ['drill_id', 'nfl_id', 'attempt']
+KEEP_LINEMEN = ('Keep players whose NFL position is T, G or C', 'The analysis is about offensive linemen.')
 
 CAREER_COLUMNS = ['nfl_id', 'career_offensive_snaps', 'career_special_teams_snaps']
 GAME_COLUMNS = ['season', 'season_type', 'week']
@@ -52,47 +54,68 @@ PLAY_COLUMNS = KEYS + [
 TRACKING_COLUMNS = KEYS + ['time', 'x', 'y', 's', 'a', 'dis', 'o', 'dir', 'event']
 
 
-def build_career(ol_ids):
+def keep_linemen(df, ol_ids, table, source, log):
+    """The linemen's rows, with the read and the filter added to the log."""
+    kept = df[df['nfl_id'].isin(ol_ids)]
+    log.append(record(table, f'Read {source}', 'Only the columns in README.md are kept.', size(df), size(df)))
+    log.append(record(table, *KEEP_LINEMEN, size(df), size(kept)))
+    return kept
+
+
+def build_career(ol_ids, log):
     career = pd.read_csv(DATA / 'player_career_successes.csv', usecols=CAREER_COLUMNS)
-    career = career[career['nfl_id'].isin(ol_ids)]
+    career = keep_linemen(career, ol_ids, 'oline_career', 'player_career_successes.csv', log)
     return career[CAREER_COLUMNS].sort_values('nfl_id', ignore_index=True)
 
 
-def build_plays(ol_ids):
+def build_plays(ol_ids, log):
     plays = pd.read_csv(DATA / 'player_play.csv', usecols=PLAY_COLUMNS)
-    plays = plays[plays['nfl_id'].isin(ol_ids)]
+    plays = keep_linemen(plays, ol_ids, 'oline_plays', 'player_play.csv', log)
     games = pd.read_csv(DATA / 'games.csv', usecols=['game_id'] + GAME_COLUMNS)
     plays = plays.merge(games, on='game_id', how='left', validate='many_to_one')
+    log.append(record('oline_plays', 'Add season, season type and week from games.csv',
+                      'Matched on game_id. Every play must match or the build stops.', size(plays), size(plays)))
     # True/False/blank, instead of a mix of Python objects.
     plays['pressure_allowed'] = plays['pressure_allowed'].astype('boolean')
+    log.append(record('oline_plays', 'Store pressure_allowed as true, false or blank',
+                      'The raw column mixes types. Blanks stay blank.', size(plays), size(plays)))
     columns = KEYS + GAME_COLUMNS + PLAY_COLUMNS[len(KEYS):]
     return plays[columns].sort_values(KEYS, ignore_index=True)
 
 
-def build_tracking(ol_ids):
-    parts = []
+def build_tracking(ol_ids, log):
+    parts, raw_rows, raw_players = [], 0, set()
     for season in SEASONS:
         path = DATA / f'game_tracking_{season}.csv'
         for chunk in pd.read_csv(path, usecols=TRACKING_COLUMNS, chunksize=2_000_000):
+            raw_rows += len(chunk)
+            raw_players.update(chunk['nfl_id'].dropna().unique())
             parts.append(chunk[chunk['nfl_id'].isin(ol_ids)])
     tracking = pd.concat(parts, ignore_index=True)[TRACKING_COLUMNS]
     tracking['time'] = pd.to_datetime(tracking['time'], format='ISO8601')
+    raw = raw_rows, len(raw_players)
+    sources = ', '.join(f'game_tracking_{season}.csv' for season in SEASONS)
+    log.append(record('oline_tracking', f'Read {sources}', 'Only the columns in README.md are kept.', raw, raw))
+    log.append(record('oline_tracking', *KEEP_LINEMEN, raw, size(tracking)))
     return tracking.sort_values(KEYS + ['time'], ignore_index=True)
 
 
-def build_combine_results(ol_ids):
+def build_combine_results(ol_ids, log):
     results = pd.read_csv(DATA / 'combine_results.csv')
-    results = results[results['nfl_id'].isin(ol_ids)]
+    results = keep_linemen(results, ol_ids, 'oline_combine_results', 'combine_results.csv', log)
     columns = ['nfl_id'] + [column for column in results if column != 'nfl_id']
     return results[columns].sort_values('nfl_id', ignore_index=True)
 
 
-def build_combine_drills():
+def build_combine_drills(log):
     """One row per rep, with the drill given as its drill_id from oline_drills.csv."""
     drill_ids = pd.read_csv(OUT / 'oline_drills.csv').set_index('drill_name')['drill_id']
     attempts = o_line_tracking[['event_id', 'nfl_id', 'attempt']].drop_duplicates()
     drills = reps.reset_index().merge(attempts, on=['event_id', 'nfl_id'], validate='one_to_one')
     drills['drill_id'] = drills['drill_name'].map(drill_ids)
+    log.extend(build_steps)
+    log.append(record('oline_combine_drills', 'Add attempt number and drill_id',
+                      'drill_id comes from oline_drills.csv.', size(reps.reset_index()), size(drills)))
     columns = REP_KEYS + ['event_id'] + list(reps.columns)
     return drills[columns].sort_values(REP_KEYS, ignore_index=True)
 
@@ -129,11 +152,12 @@ def check(ol_ids, career, plays, tracking, combine_results, combine_drills):
 
 def main():
     ol_ids = Players().by_position(*OL_POSITIONS).df['nfl_id']
-    career = build_career(ol_ids)
-    plays = build_plays(ol_ids)
-    tracking = build_tracking(ol_ids)
-    combine_results = build_combine_results(ol_ids)
-    combine_drills = build_combine_drills()
+    log = []
+    career = build_career(ol_ids, log)
+    plays = build_plays(ol_ids, log)
+    tracking = build_tracking(ol_ids, log)
+    combine_results = build_combine_results(ol_ids, log)
+    combine_drills = build_combine_drills(log)
     untracked = check(ol_ids, career, plays, tracking, combine_results, combine_drills)
 
     tables = {
@@ -150,6 +174,8 @@ def main():
     play_stats = build_play_stats()
     play_stats.to_csv(OUT / 'oline_play_stats.csv', index=False)
     print(f'oline_play_stats.csv: {len(play_stats)} rows')
+    pd.DataFrame(log, columns=COLUMNS).to_csv(OUT / 'transform_log.csv', index=False)
+    print(f'transform_log.csv: {len(log)} steps')
     print(f'Player-plays without tracking: {untracked:,}')
 
 

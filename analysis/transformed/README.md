@@ -17,6 +17,7 @@ Don't edit these files by hand; the next rebuild overwrites them. The raw files 
 | `oline_combine_results.parquet` | one player | 121 | `combine_results.csv` |
 | `oline_combine_drills.parquet` | one player's attempt at one drill | 1,214 | `combine_tracking.csv` |
 | `oline_play_stats.csv` | one stat in `oline_plays`, labeled `passing` or `rushing` | 9 | `PASS_STATS` and `RUSH_STATS` in `transform.py` (change labels there) |
+| `transform_log.csv` | one step of the build | 18 | written by `transform.py` as it runs |
 | `oline_drills.csv` | one combine drill (lookup table, not made by the script) | 10 | |
 
 `oline_tracking.parquet` is about 123 MB, too big for GitHub, so it is gitignored. Rebuild it after cloning.
@@ -135,6 +136,19 @@ drills = pd.read_parquet('analysis/transformed/oline_combine_drills.parquet')
 names = pd.read_csv('analysis/transformed/oline_drills.csv')
 drills.merge(names, on='drill_id')
 ```
+
+## transform_log
+
+Every step from the raw files to these tables, in order. The Streamlit app (`analysis/app`) shows it under each graph.
+
+| Column | Meaning |
+|---|---|
+| `table` | The table being built |
+| `step`, `why` | What was done, and the reason |
+| `rows_before`, `rows_after` | Rows going in and coming out |
+| `players_before`, `players_after` | Different players going in and coming out |
+| `rows_affected` | Rows removed, changed or summarized |
+| `flagged` | True if the step removes, averages, fills or reinterprets data, so it could change a result |
 
 ## Things to watch for
 

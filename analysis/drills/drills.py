@@ -17,6 +17,3 @@ OL_DRILL_CATEGORIES = {
     ],
 }
 OL_DRILLS = [drill for drills in OL_DRILL_CATEGORIES.values() for drill in drills]
-
-for i in OL_DRILLS:
-    print(i)
