@@ -1,6 +1,6 @@
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from analysis.o_line_drills import drill_avgs
+from analysis.drills.o_line_drills import drill_avgs
 
 print(drill_avgs.round(2).to_string())
 

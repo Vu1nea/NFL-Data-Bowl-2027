@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from analysis.drills import OL_DRILL_CATEGORIES, OL_DRILLS
+from analysis.drills.drills import OL_DRILL_CATEGORIES, OL_DRILLS
 from analysis.players import Players
 
 combine_tracking = pd.read_csv(Path(__file__).parent / 'data' / 'combine_tracking.csv')

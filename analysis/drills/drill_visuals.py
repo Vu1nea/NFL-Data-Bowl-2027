@@ -13,8 +13,8 @@ from plotly.subplots import make_subplots
 # Running this file directly puts analysis/ on the path, not the project root.
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from analysis.drills import OL_DRILLS
-from analysis.o_line_drills import o_line_tracking, reps
+from analysis.drills.drills import OL_DRILLS
+from analysis.drills.o_line_drills import o_line_tracking, reps
 from analysis.players import Players
 
 OUTPUT = Path(__file__).parent.parent / 'transformations' / 'ol_drill_motion.html'
