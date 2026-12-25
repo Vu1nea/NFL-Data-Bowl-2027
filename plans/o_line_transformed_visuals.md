@@ -179,3 +179,75 @@ Streamlit, Plotly and PyArrow are already installed in `.venv`. Tests can use Py
 ## Open items
 
 1. Confirm that team results (yards before penalties, EPA) are acceptable as rushing stats, since nothing measures an individual's run blocking.
+
+## Revision 1: Add drill times alongside top speed
+
+Status: proposed 2026-12-25. Not built. Drill paths checked 2026-12-25, without looking at NFL results.
+
+**Decision:** keep every existing top speed graph and add graphs for the drills with a trustworthy time. Nothing is replaced. The raw `duration` option stays, but it is not used as a drill time.
+
+### Which drills get a time
+
+| Drill | Added time | Why |
+|---|---|---|
+| 40, 3-cone, shuttle | Official time from `oline_combine_results` | No tracking cleanup needed |
+| Deep short pull left | Movement time | One consistent route in all three classes |
+| Long pull right | Movement time | Consistent route until players split left or right |
+| Fold block right | None | Time mostly reflects path length (0.85), and the starting movement varies |
+| Pass rush drop | None | No timing rule repeated as well as top speed |
+| 5-yard wave, pass pro mirror | None | Cues affect the timing, and the 2025 wave was shorter |
+| Screen drill | None for now | The 2023 path was longer, and a shared finish point has not been checked |
+
+### Movement time rules
+
+- **Start:** the last frame below 2 yards/s before the player first reaches 3.5 yards/s.
+- **Finish:** when `x` first crosses the finish line after that burst, interpolated between frames.
+- These rules gave a time for every rep of both drills.
+
+| Drill | Finish line | Reps | Median | Middle 80% |
+|---|---|---|---|---|
+| Deep short pull left | `x` = 50, about 5 yards upfield | 98 | 2.53 s | 2.38–2.65 s |
+| Long pull right | `x` = 47, about 2 yards upfield, near where the routes split | 93 | 2.40 s | 2.20–2.63 s |
+
+### Graphs to add
+
+| Added x | Paired with | Graphs |
+|---|---|---|
+| 2 pull times | 2 rushing stats | 4 |
+| 3 official times | 7 passing and 2 rushing stats | 27 |
+
+- With the current 34 graphs, the drill and stat total becomes 65. G1–G3 on General Stats stay as they are.
+- Pull times go on their drill's page, next to the top speed graphs. Official times need their own page.
+- The official times are general athleticism, so they are paired with both passing and rushing stats. This is an exception to the same-category rule, and they serve as the baseline: a pull time is only interesting if it adds something beyond them.
+- **Lower is better for times**, the opposite of top speed. Say so on the axis, so a flipped slope isn't misread.
+- Log and flag the movement time steps like any other transformation.
+- Update the chance-results warning to count the new correlations.
+
+### Why not raw `duration`
+
+It is how long the tracking ran, so it can include standing around.
+
+- **Some values are impossible:** a 0.9 s 3-cone, a 1.8 s shuttle and a 20.8 s fold block.
+- **It runs long.** It is typically 0.3 to 0.4 s over the official times, and the gap varies between players.
+
+### Evidence
+
+Correlations are rank correlations.
+
+- **Official times capture agility better than top speed does.** Top speed in the drill correlates with the official time at -0.90 for the 40, but only -0.14 for the 3-cone and -0.25 for the shuttle.
+- **Pull times add something new.** They barely relate to top speed: -0.34 for the deep short pull and -0.02 for the long pull.
+- **Pull drills match across classes.** Median times differ by at most 0.02 s for the deep short pull and 0.13 s for the long pull.
+- **Pass rush drop.** Repeatability between a player's two sides, adjusted for class and side (about 110 players), was 0.56 for top speed, 0.45 for the best of 25 timing rules, and 0.24 for `duration`. Many players take a first set, slow down, then speed up again, so there is no clean start.
+
+### Cautions
+
+- **Pull times can't be checked for repeatability.** Each player has one rep of each pull drill, so treat results as tentative.
+- **Small gaps mean little.** Tracking records every 0.1 s, and the middle 80% of players are only 0.3 to 0.4 s apart.
+- **Pull time partly reflects the route.** It correlates with path length at 0.67 for the deep short pull and 0.76 for the long pull. A tight path may be a skill, but it isn't pure speed.
+- **The start rule matters.** Many 2024 reps, and nearly all 2025 long pulls, are already moving slightly when tracking begins. Starting at 1 yard/s instead of 2 changes the rankings (rank correlation 0.69 for the deep short pull, 0.90 for the long pull). Don't tune the rule after seeing NFL results.
+- **Pass rush drop top speed comes at the end of the drop**, about 10 yards back. It is not first-kick quickness.
+
+### Existing graphs to check
+
+- **Draft classes are pooled.** The wave and screen drills changed between years, so their current correlations could partly reflect the class. See `ol_lateral_speed.md`.
+- **Pass rush drop sides are averaged.** One side is faster (6.27 against 5.91 yards/s), so players with only one side recorded are slightly skewed.
