@@ -1,0 +1,11 @@
+drill_id,drill_name,category
+1,PASS_RUSH_DROP,Passing Drills
+2,SCREEN_DRILL,Passing Drills
+3,FIVE_YARD_WAVE_DRILL_SLIDE_AND_SHUFFLE,Passing Drills
+4,PASS_PRO_MIRROR_DRILL,Passing Drills
+5,OL_PULL_DRILL_FOLD_BLOCK_RIGHT,Running Drills
+6,OL_PULL_DRILL_DEEP_SHORT_PULL_LEFT,Running Drills
+7,OL_PULL_DRILL_LONG_PULL_RIGHT,Running Drills
+8,FORTY_YARD_DASH,General Athleticism
+9,THREE_CONE_DRILL,General Athleticism
+10,SHORT_SHUTTLE,General Athleticism
